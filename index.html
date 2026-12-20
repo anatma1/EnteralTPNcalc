@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>מחשבון מאזן TPN מול אנטרלי</title>
+<style>
+  :root {
+    --bg:#f4f7fb; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1;
+    --tpn-bg:#eff6ff; --tpn-hdr:#dbeafe; --tpn-bd:#93c5fd; --tpn-ink:#1e3a8a;
+    --ent-bg:#f0fdf4; --ent-hdr:#dcfce7; --ent-bd:#86efac; --ent-ink:#14532d;
+    --bal-bg:#fefce8; --bal-hdr:#fef08a; --bal-bd:#facc15; --bal-ink:#713f12;
+    --tot-bg:#f8fafc; --tot-hdr:#e2e8f0; --tot-bd:#94a3b8;
+    --ok:#15803d; --bad:#b91c1c; --warn:#b45309;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink);padding:8px 8px 104px;direction:rtl;overflow-x:hidden}
+  .wrap{width:100%;max-width:540px;margin:auto;display:grid;gap:9px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px;box-shadow:0 4px 12px rgba(15,23,42,.05)}
+  h1{margin:0;font-size:1.08rem;text-align:center}
+
+  .top-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+  .top-grid .full{grid-column:1 / -1}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+  label{display:block;font-size:.76rem;font-weight:700;color:var(--muted);margin-bottom:3px}
+  input,select,button{width:100%;min-height:42px;padding:8px 9px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;color:var(--ink)}
+  .row-inline{display:flex;gap:5px}
+  .row-inline>select{width:96px;flex:none;padding:8px 5px;font-size:.92rem}
+
+  details{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 3px 10px rgba(15,23,42,.04)}
+  summary{list-style:none;cursor:pointer;padding:11px 12px;font-weight:800;font-size:.96rem;display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px}
+  summary::-webkit-details-marker{display:none}
+  summary span:last-child{font-size:.8rem;white-space:nowrap}
+  .body{padding:10px;display:grid;gap:9px}
+
+  .tpn-sec{background:var(--tpn-bg);border-color:var(--tpn-bd)}
+  .tpn-sec summary{background:var(--tpn-hdr);color:var(--tpn-ink)}
+
+  .ent-sec{background:var(--ent-bg);border-color:var(--ent-bd)}
+  .ent-sec summary{background:var(--ent-hdr);color:var(--ent-ink)}
+
+  .tot-sec{background:var(--tot-bg);border-color:var(--tot-bd)}
+  .tot-sec summary{background:var(--tot-hdr);color:var(--ink)}
+
+  .bal-sec{background:var(--bal-bg);border-color:var(--bal-bd)}
+  .bal-sec summary{background:var(--bal-hdr);color:var(--bal-ink)}
+
+  .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cats button{min-height:38px;padding:6px 6px;font-size:.84rem;font-weight:700;cursor:pointer}
+  .cats button.active{background:#16a34a;color:#fff;border-color:#15803d}
+
+  .conc-list{display:flex;flex-wrap:wrap;gap:6px}
+  .conc-list label{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--ent-bd);padding:6px 8px;border-radius:9px;margin:0;color:var(--ink);font-size:.82rem;cursor:pointer}
+  .conc-list input{width:auto;min-height:auto;margin:0}
+
+  .toggle-adds{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--ent-bd);border-radius:10px;padding:9px 10px;font-weight:700;color:var(--ent-ink);font-size:.9rem;cursor:pointer;margin:0;min-height:42px}
+  .toggle-adds input{width:auto;min-height:auto;margin:0}
+  .adds{display:none;grid-template-columns:1fr 1fr;gap:6px}
+  .adds.open{display:grid}
+  .add-item{background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:7px;font-size:.83rem}
+  .add-item>label{display:flex;align-items:center;gap:5px;color:var(--ink);margin:0;cursor:pointer}
+  .add-item input[type=checkbox]{width:auto;min-height:auto;margin:0}
+  .add-item input[type=number],.add-item select{margin-top:5px;min-height:38px;padding:6px;font-size:15px}
+
+  .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+  .kpi div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:7px 4px}
+  .kpi span{display:block;font-size:.72rem;color:var(--muted)}
+  .kpi strong{display:block;font-size:.96rem;margin-top:2px}
+
+  .tot-wrap{width:100%;overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:#fff}
+  table.tot-tbl{width:100%;border-collapse:collapse;font-size:.8rem;min-width:340px}
+  .tot-tbl th,.tot-tbl td{padding:7px 4px;border-bottom:1px solid #e2e8f0;text-align:center}
+  .tot-tbl th{background:#f1f5f9;font-weight:800;font-size:.74rem}
+  .tot-tbl tr.row-tpn td:first-child{border-right:4px solid #3b82f6;font-weight:700;text-align:right;padding-right:6px}
+  .tot-tbl tr.row-ent td:first-child{border-right:4px solid #22c55e;font-weight:700;text-align:right;padding-right:6px}
+  .tot-tbl tr.row-med td:first-child{border-right:4px solid #94a3b8;font-weight:700;text-align:right;padding-right:6px}
+  .tot-tbl tr.row-sum{background:#fef9c3;font-weight:800}
+  .tot-tbl tr.row-sum td:first-child{text-align:right;padding-right:6px}
+  .tot-tbl tr.row-sum td{border-bottom:none}
+
+  .bar-track{height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden;display:flex;border:1px solid #cbd5e1}
+  .bar-tpn{background:#3b82f6;transition:width .2s}
+  .bar-ent{background:#22c55e;transition:width .2s}
+  .split-labels{display:flex;justify-content:space-between;font-size:.8rem;font-weight:700;margin-top:4px}
+
+  .checks{display:grid;grid-template-columns:1fr;gap:6px}
+  .check-row{background:#fff;border:1px solid #e2e8f0;border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem}
+  .pill{padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:800;white-space:nowrap}
+  .pill-ok{background:#dcfce7;color:#15803d}
+  .pill-bad{background:#fee2e2;color:#b91c1c}
+  .pill-warn{background:#fef3c7;color:#b45309}
+  .pill-mut{background:#f1f5f9;color:#475569}
+
+  .ok{color:var(--ok);font-weight:700} .bad{color:var(--bad);font-weight:700} .warn{color:var(--warn);font-weight:700}
+  .bottom-bar{position:fixed;left:0;right:0;bottom:0;background:#0f172a;color:#fff;padding:9px 8px calc(9px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:.75rem;z-index:50;box-shadow:0 -4px 16px rgba(0,0,0,.2)}
+  .bottom-bar span{display:flex;flex-direction:column;gap:1px}
+  .bottom-bar strong{color:#fde047;font-size:.88rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box">
+    <h1>מחשבון מאזן — TPN מול אנטרלי</h1>
+    <div class="top-grid">
+      <div><label>משקל (ק"ג)</label><input id="w" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()"></div>
+      <div>
+        <label>תקרת נוזלים (מ"ל/ק"ג)</label>
+        <select id="capSel" onchange="toggleCap();calc()">
+          <option value="100">100</option>
+          <option value="150" selected>150</option>
+          <option value="custom">אחר</option>
+        </select>
+        <input id="capCustom" type="number" inputmode="numeric" step="1" min="0" placeholder="ידני" style="display:none;margin-top:5px" oninput="calc()">
+      </div>
+      <div class="full"><label>דריפים תרופות (מ"ל/יממה)</label><input id="medVol" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()"></div>
+      <div>
+        <label>יעד אנרגיה</label>
+        <div class="row-inline">
+          <select id="eMode" onchange="calc()"><option value="kg">קק"ל/ק"ג</option><option value="day">קק"ל/יממה</option></select>
+          <input id="eGoal" type="number" inputmode="decimal" step="1" min="0" oninput="calc()">
+        </div>
+      </div>
+      <div>
+        <label>יעד חלבון</label>
+        <div class="row-inline">
+          <select id="pMode" onchange="calc()"><option value="kg">ג'/ק"ג</option><option value="day">ג'/יממה</option></select>
+          <input id="pGoal" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TPN - כחול -->
+  <details class="tpn-sec" open>
+    <summary><span>🟦 1. TPN ושומן</span><span id="tpnMini">0 קק"ל | 0 ג'</span></summary>
+    <div class="body">
+      <div class="grid2">
+        <div>
+          <label>שקית TPN</label>
+          <select id="bagTemp" onchange="applyBag()">
+            <option value="" selected disabled>בחר תמיסה...</option>
+            <option value="custom">מותאם (Custom)</option>
+            <option value="300-15" data-vol="300" data-dex="15" data-prot="9" data-kcal="189.9">AWT 300 | 15%</option>
+            <option value="500-10" data-vol="500" data-dex="10" data-prot="11.5" data-kcal="216">AWT 500 | 10%</option>
+            <option value="500-12.5" data-vol="500" data-dex="12.5" data-prot="11.5" data-kcal="253">AWT 500 | 12.5%</option>
+            <option value="500-15" data-vol="500" data-dex="15" data-prot="15" data-kcal="316.5">AWT 500 | 15%</option>
+            <option value="1000-10" data-vol="1000" data-dex="10" data-prot="25" data-kcal="442">AWT 1000 | 10%</option>
+            <option value="1500-10" data-vol="1500" data-dex="10" data-prot="40" data-kcal="673">AWT 1500 | 10%</option>
+            <option value="1500-15" data-vol="1500" data-dex="15" data-prot="40" data-kcal="929">AWT 1500 | 15%</option>
+            <option value="2000-10" data-vol="2000" data-dex="10" data-prot="60" data-kcal="923.4">AWT 2000 | 10%</option>
+            <option value="2000-15" data-vol="2000" data-dex="15" data-prot="60" data-kcal="1265.4">AWT 2000 | 15%</option>
+          </select>
+        </div>
+        <div>
+          <label>מקור שומן</label>
+          <select id="fatMode" onchange="toggleFatMode();calc()">
+            <option value="side" selected>מהצד</option>
+            <option value="inBag">בשקית (ג')</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid3">
+        <div><label>נפח שקית</label><input id="vBag" type="number" inputmode="decimal" min="0" oninput="syncTpn('vBag')"></div>
+        <div><label>קצב/ש'</label><input id="rBag" type="number" inputmode="decimal" step="0.1" min="0" oninput="syncTpn('rBag')"></div>
+        <div><label>שעות</label><input id="hBag" type="number" inputmode="numeric" min="1" max="24" value="24" oninput="syncTpn('hBag')"></div>
+      </div>
+      <div class="grid3" id="fatSideRow">
+        <div>
+          <label>סוג שומן</label>
+          <select id="fConc" onchange="calc()">
+            <option value="6" selected>1:6 סמופ</option>
+            <option value="5">1:5 (20%)</option>
+            <option value="10">1:10 אומגוון</option>
+          </select>
+        </div>
+        <div><label>נפח שומן</label><input id="vFat" type="number" inputmode="decimal" step="0.1" min="0" oninput="syncFat('vFat')"></div>
+        <div><label>קצב/ש'</label><input id="rFat" type="number" inputmode="decimal" step="0.1" min="0" oninput="syncFat('rFat')"></div>
+      </div>
+      <div id="fatBagRow" style="display:none"><label>שומן בשקית (ג')</label><input id="fatBagG" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()"></div>
+      <div class="grid3" id="customBagRow" style="display:none">
+        <div><label>נפח בסיס</label><input id="bVol" type="number" inputmode="decimal" value="500" oninput="calc()"></div>
+        <div><label>דקס %</label><input id="dexP" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+        <div><label>חלבון (ג')</label><input id="protG" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+      </div>
+      <div class="kpi">
+        <div><span>TPN אנרגיה</span><strong id="tpnKcalKg">-</strong></div>
+        <div><span>TPN חלבון</span><strong id="tpnProKg">-</strong></div>
+        <div><span>שומן (ג')</span><strong id="tpnFatG">-</strong></div>
+      </div>
+    </div>
+  </details>
+
+  <!-- אנטרלית - ירוק -->
+  <details class="ent-sec" open>
+    <summary><span>🟩 2. הזנה אנטרלית</span><span id="entMini">0 מ"ל | 0 קק"ל</span></summary>
+    <div class="body">
+      <div class="grid2">
+        <div><label>נפח ארוחה (מ"ל)</label><input id="eMl" type="number" inputmode="decimal" min="0" oninput="calc()"></div>
+        <div><label>מס' ארוחות</label><input id="eNum" type="number" inputmode="numeric" min="0" oninput="calc()"></div>
+      </div>
+      <div class="cats" id="cats">
+        <button type="button" onclick="setCat('כללי',this)">חלב אם</button>
+        <button type="button" onclick="setCat('מטרנה',this)">מטרנה</button>
+        <button type="button" onclick="setCat('סימילאק',this)">סימילאק</button>
+        <button type="button" onclick="setCat('נוטרילון',this)">נוטרילון</button>
+        <button type="button" onclick="setCat('מיוחדות',this)">מיוחדות</button>
+        <button type="button" onclick="setCat('אחר',this)">פורמולה אחר</button>
+      </div>
+      <select id="formulaSel" onchange="renderConc();calc()"><option value="">בחר פורמולה...</option></select>
+      <div class="grid2" id="customFormulaBox" style="display:none">
+        <div><label>קק"ל / 100 מ"ל</label><input id="custKcal" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()"></div>
+        <div><label>חלבון ג' / 100 מ"ל</label><input id="custPro" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></div>
+      </div>
+      <div class="conc-list" id="concList"></div>
+      <div id="neoRow" style="display:none"><label>נאושור לחלב אם</label><select id="adNeo" onchange="calc()"><option value="0">ללא</option><option value="1.5">1.5%</option><option value="4.5">4.5%</option></select></div>
+
+      <label class="toggle-adds">
+        <input type="checkbox" id="showAdds" onchange="toggleAdds()">
+        <span>הוסף העשרות / תוספות (רק אם יש)</span>
+      </label>
+      <div class="adds" id="addsBox">
+        <div class="add-item"><label><input type="checkbox" id="cbBaby" onchange="calc()">בייביקלורי (%)</label><input id="adBaby" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+        <div class="add-item"><label><input type="checkbox" id="cbDex" onchange="calc()">סוכר ענבים (%)</label><input id="adDex" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+        <div class="add-item"><label><input type="checkbox" id="cbCorn" onchange="calc()">קורנפלור (%)</label><input id="adCorn" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+        <div class="add-item"><label><input type="checkbox" id="cbRice" onchange="calc()">דייסת אורז (%)</label><input id="adRice" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+        <div class="add-item"><label><input type="checkbox" id="cbCanola" onchange="calc()">שמן קנולה (%)</label><input id="adCanola" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+        <div class="add-item"><label><input type="checkbox" id="cbMct" onchange="calc()">שמן MCT (%)</label><input id="adMct" type="number" inputmode="decimal" step="0.1" oninput="calc()"></div>
+      </div>
+    </div>
+  </details>
+
+  <!-- טבלת TOTAL -->
+  <details class="tot-sec" open>
+    <summary><span>📋 TOTAL</span><span id="totBadge">-</span></summary>
+    <div class="body">
+      <div class="tot-wrap">
+        <table class="tot-tbl">
+          <thead>
+            <tr>
+              <th>מקור</th>
+              <th>מ"ל</th>
+              <th>מ"ל/ק"ג</th>
+              <th>קק"ל (/ק"ג)</th>
+              <th>חלבון (/ק"ג)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-tpn">
+              <td>פראנטרלי</td>
+              <td id="tTpnVol">0</td>
+              <td id="tTpnVolKg">-</td>
+              <td id="tTpnKcal">0</td>
+              <td id="tTpnPro">0.0</td>
+            </tr>
+            <tr class="row-ent">
+              <td>אנטרלי</td>
+              <td id="tEntVol">0</td>
+              <td id="tEntVolKg">-</td>
+              <td id="tEntKcal">0</td>
+              <td id="tEntPro">0.0</td>
+            </tr>
+            <tr class="row-med">
+              <td>דריפים</td>
+              <td id="tMedVol">0</td>
+              <td id="tMedVolKg">-</td>
+              <td>0</td>
+              <td>0.0</td>
+            </tr>
+            <tr class="row-sum">
+              <td>TOTAL</td>
+              <td id="tSumVol">0</td>
+              <td id="tSumVolKg">-</td>
+              <td id="tSumKcal">0</td>
+              <td id="tSumPro">0.0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <!-- מאזן TPN מול אנטרלית + התאמה לדרישות -->
+  <details class="bal-sec" open>
+    <summary><span>⚖️ מאזן TPN מול אנטרלית</span><span id="fitBadge">-</span></summary>
+    <div class="body">
+      <div>
+        <div class="bar-track">
+          <div class="bar-tpn" id="barTpnVol" style="width:50%"></div>
+          <div class="bar-ent" id="barEntVol" style="width:50%"></div>
+        </div>
+        <div class="split-labels">
+          <span style="color:#1e3a8a" id="lblTpnPct">TPN: 0%</span>
+          <span style="color:#14532d" id="lblEntPct">אנטרלי: 0%</span>
+        </div>
+      </div>
+
+      <div class="kpi">
+        <div><span>חלוקת קק"ל</span><strong id="splitKcal">-</strong></div>
+        <div><span>חלוקת חלבון</span><strong id="splitPro">-</strong></div>
+        <div><span>קצב TPN נוכחי</span><strong id="curRate">-</strong></div>
+      </div>
+
+      <div class="checks">
+        <div class="check-row">
+          <span id="chkVolTxt">נוזלים מול תקרה: -</span>
+          <span class="pill pill-mut" id="chkVolPill">-</span>
+        </div>
+        <div class="check-row">
+          <span id="chkKcalTxt">אנרגיה מול יעד: -</span>
+          <span class="pill pill-mut" id="chkKcalPill">-</span>
+        </div>
+        <div class="check-row">
+          <span id="chkProTxt">חלבון מול יעד: -</span>
+          <span class="pill pill-mut" id="chkProPill">-</span>
+        </div>
+      </div>
+    </div>
+  </details>
+</div>
+
+<div class="bottom-bar">
+  <span>נוזלים/ק"ג<strong id="bVolKg">-</strong></span>
+  <span>אנרגיה<strong id="bKcal">0</strong></span>
+  <span>חלבון<strong id="bPro">0.0</strong></span>
+  <span>מרווח/חריגה<strong id="bGap">-</strong></span>
+</div>
+
+<script>
+const db = [
+  {id:"bm",name:"חלב אם",cat:"כללי",d:[[68,1.0]],l:["חלב אם"]},
+  {id:"m_ex1",name:"מטרנה אקסטרה קר 1",cat:"מטרנה",d:[[66,1.4],[73,1.6],[88,1.87]],l:["13.5%","15%","18%"]},
+  {id:"m_ex2",name:"מטרנה אקסטרה קר 2",cat:"מטרנה",d:[[66,1.45],[73,1.6],[88,1.93]],l:["13.5%","15%","18%"]},
+  {id:"m_ex3",name:"מטרנה אקסטרה קר 3",cat:"מטרנה",d:[[66,1.6],[73,1.8],[88,2.13]],l:["13.5%","15%","18%"]},
+  {id:"m_m1",name:"מטרנה מהדרין 1",cat:"מטרנה",d:[[68,1.5],[76,1.7],[91,2.0]],l:["13.5%","15%","18%"]},
+  {id:"m_ar",name:"מטרנה AR",cat:"מטרנה",d:[[67,1.44],[74,1.6],[89,1.92]],l:["13.5%","15%","18%"]},
+  {id:"m_sen",name:"מטרנה סנסיטיב",cat:"מטרנה",d:[[0,0],[73,1.9],[88,2.28]],l:["X","15%","18%"]},
+  {id:"s_g1",name:"סימילאק גולד 1",cat:"סימילאק",d:[[64,1.32],[71,1.5],[85,1.76]],l:["13.5%","15%","18%"]},
+  {id:"s_com1",name:"סימילאק גולד קומפורט 1",cat:"סימילאק",d:[[68,1.56],[76,1.7],[91,2.08]],l:["13.5%","15%","18%"]},
+  {id:"s_neo",name:"סימילאק גולד נאושור",cat:"סימילאק",d:[[0,0],[74,1.93],[89,2.32]],l:["X","15%","18%"]},
+  {id:"n2",name:"נוטרילון 2",cat:"נוטרילון",d:[[67,1.4],[74,1.56],[89,1.87]],l:["13.5%","15%","18%"]},
+  {id:"n_pj",name:"נוטרילון פפטי ג'וניור",cat:"נוטרילון",d:[[66,1.8],[73,2.0],[88,2.4]],l:["13.5%","15%","18%"]},
+  {id:"neo_lcp",name:"נאוקייט LCP",cat:"מיוחדות",d:[[67,1.8],[74,2.0],[89,2.4]],l:["13.5%","15%","18%"]},
+  {id:"neo_jr",name:"נאוקייט ג'וניור",cat:"מיוחדות",d:[[69,1.9],[100,2.8],[126,3.5]],l:["14.5%","21.1%","26.5%"]},
+  {id:"mono",name:"מונוגן",cat:"מיוחדות",d:[[74,2.2],[88,2.6],[97,2.9]],l:["16.8%","20%","22%"]},
+  {id:"nutren",name:"נוטרן ג'וניור",cat:"מיוחדות",d:[[0,0],[101,3.0],[147,4.4]],l:["X","22%","32%"]},
+  {id:"renastart",name:"רנהסטרט",cat:"מיוחדות",d:[[75,1.1],[100,1.5],[150,2.3],[200,3.0]],l:["15%","20%","30%","40%"]}
+];
+
+function toggleCap(){ capCustom.style.display = capSel.value==='custom' ? 'block' : 'none'; }
+function toggleFatMode(){
+  const side = fatMode.value==='side';
+  fatSideRow.style.display = side ? 'grid' : 'none';
+  fatBagRow.style.display = side ? 'none' : 'block';
+}
+function toggleAdds(){
+  addsBox.classList.toggle('open', showAdds.checked);
+  if(!showAdds.checked){
+    ['cbBaby','cbDex','cbCorn','cbRice','cbCanola','cbMct'].forEach(id=>document.getElementById(id).checked=false);
+    calc();
+  }
+}
+function applyBag(){
+  const opt = bagTemp.selectedOptions[0];
+  const isCustom = bagTemp.value==='custom';
+  customBagRow.style.display = isCustom ? 'grid' : 'none';
+  if(opt && !isCustom){
+    bVol.value = opt.dataset.vol; dexP.value = opt.dataset.dex; protG.value = opt.dataset.prot;
+    if(!vBag.value) vBag.value = opt.dataset.vol;
+    syncTpn('vBag');
+  }
+  calc();
+}
+function syncTpn(src){
+  const h = Math.max(1, +hBag.value || 24);
+  if(src==='vBag' && vBag.value!=='') rBag.value = (+vBag.value / h).toFixed(2);
+  if(src==='rBag' && rBag.value!=='') vBag.value = (+rBag.value * h).toFixed(1);
+  if(src==='hBag' && vBag.value!=='') rBag.value = (+vBag.value / h).toFixed(2);
+  calc();
+}
+function syncFat(src){
+  const h = Math.max(1, +hBag.value || 24);
+  if(src==='vFat' && vFat.value!=='') rFat.value = (+vFat.value / h).toFixed(2);
+  if(src==='rFat' && rFat.value!=='') vFat.value = (+rFat.value * h).toFixed(1);
+  calc();
+}
+function setCat(cat, btn){
+  document.querySelectorAll('#cats button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  customFormulaBox.style.display = cat==='אחר' ? 'grid' : 'none';
+  neoRow.style.display = cat==='כללי' ? 'block' : 'none';
+  if(cat==='אחר'){
+    formulaSel.innerHTML = '<option value="custom_ent" selected>פורמולה אחר (נתונים ידניים)</option>';
+    concList.innerHTML = '';
+  } else {
+    const items = db.filter(x=>x.cat===cat);
+    formulaSel.innerHTML = '<option value="">בחר פורמולה...</option>' + items.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
+    concList.innerHTML = '';
+  }
+  calc();
+}
+function renderConc(){
+  const isCust = formulaSel.value==='custom_ent';
+  customFormulaBox.style.display = isCust ? 'grid' : 'none';
+  const f = db.find(x=>x.id===formulaSel.value);
+  if(!f){ concList.innerHTML=''; return; }
+  concList.innerHTML = f.d.map((r,i)=>f.l[i]==='X'?'':`<label><input type="radio" name="conc" value="${i}" ${i===0?'checked':''} onchange="calc()">${f.l[i]} (${r[0]} קק"ל, ${r[1]}g)</label>`).join('');
+}
+function fmtKg(val, wVal, dec=1){ return wVal>0 ? (val/wVal).toFixed(dec) : '-'; }
+function setPill(el, cls, txt){ el.className = 'pill ' + cls; el.textContent = txt; }
+
+function calc(){
+  const wVal = +w.value || 0;
+  const capKg = capSel.value==='custom' ? (+capCustom.value || 0) : +capSel.value;
+  const medVal = +medVol.value || 0;
+  const h = Math.max(1, +hBag.value || 24);
+  const vBagVal = +vBag.value || 0;
+  const bVolVal = Math.max(1, +bVol.value || 500);
+  const ratio = vBagVal / bVolVal;
+  const dexVal = +dexP.value || 0;
+  const protVal = +protG.value || 0;
+  const gluG = (dexVal/100 * bVolVal) * ratio;
+  const tpnPro = protVal * ratio;
+
+  let tpnFatG = 0, vFatVal = 0;
+  const sideFat = fatMode.value==='side';
+  if(sideFat){
+    vFatVal = +vFat.value || 0;
+    const fc = +fConc.value || 6;
+    tpnFatG = vFatVal / fc;
+  } else {
+    tpnFatG = (+fatBagG.value || 0) * ratio;
+  }
+  const tpnKcal = (gluG*3.4) + (tpnPro*4) + (tpnFatG*10);
+  const tpnVol = vBagVal + vFatVal;
+
+  const numMeals = +eNum.value || 0;
+  const eMlVal = (+eMl.value || 0) * numMeals;
+  let entKcal = 0, entPro = 0;
+  const f = db.find(x=>x.id===formulaSel.value);
+  if(eMlVal>0){
+    if(formulaSel.value==='custom_ent'){
+      entKcal = ((+custKcal.value || 0) * eMlVal) / 100;
+      entPro = ((+custPro.value || 0) * eMlVal) / 100;
+    } else if(f){
+      if(f.id==='bm'){
+        entKcal = eMlVal * 0.68; entPro = eMlVal * 0.01;
+        const neo = +adNeo.value || 0;
+        entKcal += (neo*eMlVal/100)*5.13; entPro += (neo*eMlVal/100)*0.134;
+      } else {
+        const sel = document.querySelector('input[name="conc"]:checked');
+        if(sel){ const r = f.d[+sel.value]; entKcal = (r[0]*eMlVal)/100; entPro = (r[1]*eMlVal)/100; }
+      }
+    }
+  }
+  if(showAdds.checked){
+    const adds = [['cbBaby','adBaby',3.84],['cbDex','adDex',3.75],['cbCorn','adCorn',3.68],['cbRice','adRice',3.74],['cbCanola','adCanola',9],['cbMct','adMct',8.5]];
+    adds.forEach(([cb,inp,k])=>{ if(document.getElementById(cb).checked) entKcal += ((+document.getElementById(inp).value||0)*eMlVal/100)*k; });
+  }
+
+  const totVol = tpnVol + eMlVal + medVal;
+  const totKcal = tpnKcal + entKcal;
+  const totPro = tpnPro + entPro;
+
+  tpnMini.textContent = `${Math.round(tpnKcal)} קק"ל | ${tpnPro.toFixed(1)} ג'`;
+  entMini.textContent = `${Math.round(eMlVal)} מ"ל | ${Math.round(entKcal)} קק"ל`;
+  tpnKcalKg.textContent = wVal>0 ? `${(tpnKcal/wVal).toFixed(1)}/ק"ג` : '-';
+  tpnProKg.textContent = wVal>0 ? `${(tpnPro/wVal).toFixed(1)}/ק"ג` : '-';
+  tpnFatG.textContent = `${tpnFatG.toFixed(1)}g`;
+
+  tTpnVol.textContent = Math.round(tpnVol);
+  tTpnVolKg.textContent = fmtKg(tpnVol, wVal, 1);
+  tTpnKcal.textContent = `${Math.round(tpnKcal)} (${fmtKg(tpnKcal, wVal, 0)})`;
+  tTpnPro.textContent = `${tpnPro.toFixed(1)} (${fmtKg(tpnPro, wVal, 1)})`;
+
+  tEntVol.textContent = Math.round(eMlVal);
+  tEntVolKg.textContent = fmtKg(eMlVal, wVal, 1);
+  tEntKcal.textContent = `${Math.round(entKcal)} (${fmtKg(entKcal, wVal, 0)})`;
+  tEntPro.textContent = `${entPro.toFixed(1)} (${fmtKg(entPro, wVal, 1)})`;
+
+  tMedVol.textContent = Math.round(medVal);
+  tMedVolKg.textContent = fmtKg(medVal, wVal, 1);
+
+  tSumVol.textContent = Math.round(totVol);
+  tSumVolKg.textContent = fmtKg(totVol, wVal, 1);
+  tSumKcal.textContent = `${Math.round(totKcal)} (${fmtKg(totKcal, wVal, 0)})`;
+  tSumPro.textContent = `${totPro.toFixed(1)} (${fmtKg(totPro, wVal, 1)})`;
+  totBadge.textContent = wVal>0 ? `${fmtKg(totVol, wVal, 1)}/ק"ג` : '-';
+
+  const volKgStr = fmtKg(totVol, wVal, 1);
+  bVolKg.textContent = volKgStr;
+  bKcal.textContent = wVal>0 ? `${Math.round(totKcal)} (${fmtKg(totKcal, wVal, 0)}/ק"ג)` : `${Math.round(totKcal)}`;
+  bPro.textContent = wVal>0 ? `${totPro.toFixed(1)} (${fmtKg(totPro, wVal, 1)}/ק"ג)` : `${totPro.toFixed(1)}`;
+
+  const capVol = wVal>0 && capKg>0 ? capKg*wVal : 0;
+  bGap.textContent = capVol>0 ? `${Math.round(capVol-totVol)} מ"ל` : '-';
+
+  // פס חלוקה TPN מול אנטרלית
+  const feedSum = tpnVol + eMlVal;
+  const tpnPct = feedSum > 0 ? (tpnVol / feedSum) * 100 : 0;
+  const entPct = feedSum > 0 ? (eMlVal / feedSum) * 100 : 0;
+  barTpnVol.style.width = `${tpnPct}%`;
+  barEntVol.style.width = `${entPct}%`;
+  lblTpnPct.textContent = `TPN: ${tpnPct.toFixed(0)}% (${Math.round(tpnVol)} מ"ל)`;
+  lblEntPct.textContent = `אנטרלי: ${entPct.toFixed(0)}% (${Math.round(eMlVal)} מ"ל)`;
+
+  const kSum = tpnKcal + entKcal;
+  const pSum = tpnPro + entPro;
+  splitKcal.textContent = kSum>0 ? `${Math.round(tpnKcal/kSum*100)}% / ${Math.round(entKcal/kSum*100)}%` : '-';
+  splitPro.textContent = pSum>0 ? `${Math.round(tpnPro/pSum*100)}% / ${Math.round(entPro/pSum*100)}%` : '-';
+  curRate.textContent = `${(vBagVal/h).toFixed(1)} מ"ל/ש'`;
+
+  // התאמה לדרישות
+  let issues = 0, hasGoals = false;
+  if(capVol > 0){
+    hasGoals = true;
+    const diff = totVol - capVol;
+    if(diff > 0){
+      issues++;
+      chkVolTxt.innerHTML = `נוזלים: <b>${volKgStr}</b> / ${capKg} מ"ל/ק"ג (+${Math.round(diff)} מ"ל)`;
+      setPill(chkVolPill, 'pill-bad', 'חריגה');
+    } else {
+      chkVolTxt.innerHTML = `נוזלים: <b>${volKgStr}</b> / ${capKg} מ"ל/ק"ג (מרווח ${Math.round(-diff)} מ"ל)`;
+      setPill(chkVolPill, 'pill-ok', 'מתאים');
+    }
+  } else {
+    chkVolTxt.textContent = `נוזלים: ${volKgStr} מ"ל/ק"ג`;
+    setPill(chkVolPill, 'pill-mut', 'ללא תקרה');
+  }
+
+  const eTarget = +eGoal.value ? (eMode.value==='kg' ? (+eGoal.value)*wVal : +eGoal.value) : 0;
+  if(eTarget > 0){
+    hasGoals = true;
+    const diff = totKcal - eTarget;
+    if(diff < -eTarget*0.05){
+      issues++;
+      chkKcalTxt.innerHTML = `אנרגיה: <b>${Math.round(totKcal)}</b> / ${Math.round(eTarget)} קק"ל (חסר ${Math.round(-diff)})`;
+      setPill(chkKcalPill, 'pill-warn', 'חסר');
+    } else {
+      chkKcalTxt.innerHTML = `אנרגיה: <b>${Math.round(totKcal)}</b> / ${Math.round(eTarget)} קק"ל`;
+      setPill(chkKcalPill, 'pill-ok', 'מתאים');
+    }
+  } else {
+    chkKcalTxt.textContent = `אנרגיה: ${Math.round(totKcal)} קק"ל`;
+    setPill(chkKcalPill, 'pill-mut', 'ללא יעד');
+  }
+
+  const pTarget = +pGoal.value ? (pMode.value==='kg' ? (+pGoal.value)*wVal : +pGoal.value) : 0;
+  if(pTarget > 0){
+    hasGoals = true;
+    const diff = totPro - pTarget;
+    if(diff < -pTarget*0.05){
+      issues++;
+      chkProTxt.innerHTML = `חלבון: <b>${totPro.toFixed(1)}</b> / ${pTarget.toFixed(1)} ג' (חסר ${(-diff).toFixed(1)})`;
+      setPill(chkProPill, 'pill-warn', 'חסר');
+    } else {
+      chkProTxt.innerHTML = `חלבון: <b>${totPro.toFixed(1)}</b> / ${pTarget.toFixed(1)} ג'`;
+      setPill(chkProPill, 'pill-ok', 'מתאים');
+    }
+  } else {
+    chkProTxt.textContent = `חלבון: ${totPro.toFixed(1)} ג'`;
+    setPill(chkProPill, 'pill-mut', 'ללא יעד');
+  }
+
+  if(!hasGoals){
+    fitBadge.textContent = 'הזן יעדים';
+    fitBadge.className = '';
+  } else if(issues === 0){
+    fitBadge.textContent = 'מתאים';
+    fitBadge.className = 'ok';
+  } else {
+    fitBadge.textContent = 'דורש התאמה';
+    fitBadge.className = 'bad';
+  }
+}
+</script>
+</body>
+</html>
