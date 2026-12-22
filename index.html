@@ -3,8 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>מחשבון מאזן TPN מול אנטרלי</title>
-<meta name="claude:search" content="מחשבון בעברית לחישוב מאזן בין תזונה פראנטרלית (TPN) לבין הזנה אנטרלית: נוזלים, קק"ל וחלבון מול תקרות ויעדים, עם בחירת שקיות TPN ופורמולות אנטרליות.">
+<title>מחשבון מאזן — TPN מול אנטרלי</title>
 <style>
   :root {
     --bg:#f4f7fb; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1;
@@ -87,12 +86,17 @@
   .split-labels{display:flex;justify-content:space-between;font-size:.8rem;font-weight:700;margin-top:4px}
 
   .checks{display:grid;grid-template-columns:1fr;gap:6px}
-  .check-row{background:#fff;border:1px solid #e2e8f0;border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.86rem}
-  .pill{padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:800;white-space:nowrap}
+  .check-row{background:#fff;border:1px solid #e2e8f0;border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.84rem}
+  .pill{padding:3px 9px;border-radius:999px;font-size:.74rem;font-weight:800;white-space:nowrap}
   .pill-ok{background:#dcfce7;color:#15803d}
   .pill-bad{background:#fee2e2;color:#b91c1c}
   .pill-warn{background:#fef3c7;color:#b45309}
   .pill-mut{background:#f1f5f9;color:#475569}
+
+  .rec-box{background:#fff;border:1.5px solid #3b82f6;border-radius:12px;padding:10px;font-size:.88rem;line-height:1.55}
+  .rec-box strong.rec-title{display:block;color:#1e3a8a;font-size:.94rem;margin-bottom:4px}
+  .rec-sub{font-size:.8rem;color:var(--muted);margin-top:4px}
+  .footer-note{text-align:center;font-size:.74rem;color:var(--muted);padding:4px 0}
 
   .ok{color:var(--ok);font-weight:700} .bad{color:var(--bad);font-weight:700} .warn{color:var(--warn);font-weight:700}
   .bottom-bar{position:fixed;left:0;right:0;bottom:0;background:#0f172a;color:#fff;padding:9px 8px calc(9px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:.75rem;z-index:50;box-shadow:0 -4px 16px rgba(0,0,0,.2)}
@@ -115,7 +119,17 @@
         </select>
         <input id="capCustom" type="number" inputmode="numeric" step="1" min="0" placeholder="ידני" style="display:none;margin-top:5px" oninput="calc()">
       </div>
-      <div class="full"><label>דריפים תרופות (מ"ל/יממה)</label><input id="medVol" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()"></div>
+      <div class="full">
+        <label>דריפים / תרופות</label>
+        <div class="row-inline">
+          <select id="medMode" onchange="calc()">
+            <option value="day" selected>מ"ל/יממה</option>
+            <option value="hour">מ"ל/שעה</option>
+          </select>
+          <input id="medVol" type="number" inputmode="decimal" step="0.1" min="0" oninput="calc()">
+        </div>
+        <div class="rec-sub" id="medConvHint">סה"כ ליממה: 0 מ"ל</div>
+      </div>
       <div>
         <label>יעד אנרגיה</label>
         <div class="row-inline">
@@ -282,7 +296,7 @@
     </div>
   </details>
 
-  <!-- מאזן TPN מול אנטרלית + התאמה לדרישות -->
+  <!-- מאזן TPN מול אנטרלית + המלצת TPN -->
   <details class="bal-sec" open>
     <summary><span>⚖️ מאזן TPN מול אנטרלית</span><span id="fitBadge">-</span></summary>
     <div class="body">
@@ -317,8 +331,16 @@
           <span class="pill pill-mut" id="chkProPill">-</span>
         </div>
       </div>
+
+      <div class="rec-box">
+        <strong class="rec-title">🟦 המלצה מה לעשות עם ה-TPN</strong>
+        <div id="tpnRecMain">הזן משקל, תקרת נוזלים ונתוני הזנה לקבלת המלצה.</div>
+        <div class="rec-sub" id="tpnRecSub"></div>
+      </div>
     </div>
   </details>
+
+  <div class="footer-note">@ כל הזכויות שמורות לענת מסלנסקי - דיאטנית קלינית. מרכז שניידר.</div>
 </div>
 
 <div class="bottom-bar">
@@ -411,10 +433,43 @@ function renderConc(){
 function fmtKg(val, wVal, dec=1){ return wVal>0 ? (val/wVal).toFixed(dec) : '-'; }
 function setPill(el, cls, txt){ el.className = 'pill ' + cls; el.textContent = txt; }
 
+function evalTarget(val, target, unit, label){
+  const pct = ((val - target) / target) * 100;
+  const pctStr = `${pct >= 0 ? '+' : ''}${Math.round(pct)}%`;
+  if(pct > 15){
+    return {
+      status: 'over',
+      txt: `${label}: <b>${val}</b> / ${target} ${unit} (${pctStr} למעלה)`,
+      pillCls: 'pill-bad',
+      pillTxt: `חריגה ${pctStr}`
+    };
+  }
+  if(pct < -5){
+    return {
+      status: 'under',
+      txt: `${label}: <b>${val}</b> / ${target} ${unit} (${pctStr} למטה)`,
+      pillCls: 'pill-warn',
+      pillTxt: `חסר ${pctStr}`
+    };
+  }
+  return {
+    status: 'ok',
+    txt: `${label}: <b>${val}</b> / ${target} ${unit} (${pctStr})`,
+    pillCls: 'pill-ok',
+    pillTxt: `מתאים (${pctStr})`
+  };
+}
+
 function calc(){
   const wVal = +w.value || 0;
   const capKg = capSel.value==='custom' ? (+capCustom.value || 0) : +capSel.value;
-  const medVal = +medVol.value || 0;
+
+  const medRaw = +medVol.value || 0;
+  const medVal = medMode.value==='hour' ? medRaw * 24 : medRaw;
+  medConvHint.textContent = medMode.value==='hour'
+    ? `סה"כ ליממה: ${Math.round(medVal)} מ"ל (${medRaw.toFixed(1)} מ"ל/ש')`
+    : `קצב ממוצע: ${(medVal/24).toFixed(2)} מ"ל/ש'`;
+
   const h = Math.max(1, +hBag.value || 24);
   const vBagVal = +vBag.value || 0;
   const bVolVal = Math.max(1, +bVol.value || 500);
@@ -497,7 +552,6 @@ function calc(){
   const capVol = wVal>0 && capKg>0 ? capKg*wVal : 0;
   bGap.textContent = capVol>0 ? `${Math.round(capVol-totVol)} מ"ל` : '-';
 
-  // פס חלוקה TPN מול אנטרלית
   const feedSum = tpnVol + eMlVal;
   const tpnPct = feedSum > 0 ? (tpnVol / feedSum) * 100 : 0;
   const entPct = feedSum > 0 ? (eMlVal / feedSum) * 100 : 0;
@@ -512,18 +566,19 @@ function calc(){
   splitPro.textContent = pSum>0 ? `${Math.round(tpnPro/pSum*100)}% / ${Math.round(entPro/pSum*100)}%` : '-';
   curRate.textContent = `${(vBagVal/h).toFixed(1)} מ"ל/ש'`;
 
-  // התאמה לדרישות
   let issues = 0, hasGoals = false;
+
   if(capVol > 0){
     hasGoals = true;
-    const diff = totVol - capVol;
-    if(diff > 0){
+    const pct = ((totVol - capVol) / capVol) * 100;
+    const pctStr = `${pct >= 0 ? '+' : ''}${Math.round(pct)}%`;
+    if(totVol > capVol){
       issues++;
-      chkVolTxt.innerHTML = `נוזלים: <b>${volKgStr}</b> / ${capKg} מ"ל/ק"ג (+${Math.round(diff)} מ"ל)`;
-      setPill(chkVolPill, 'pill-bad', 'חריגה');
+      chkVolTxt.innerHTML = `נוזלים: <b>${volKgStr}</b> / ${capKg} מ"ל/ק"ג (${pctStr} למעלה)`;
+      setPill(chkVolPill, 'pill-bad', `חריגה ${pctStr}`);
     } else {
-      chkVolTxt.innerHTML = `נוזלים: <b>${volKgStr}</b> / ${capKg} מ"ל/ק"ג (מרווח ${Math.round(-diff)} מ"ל)`;
-      setPill(chkVolPill, 'pill-ok', 'מתאים');
+      chkVolTxt.innerHTML = `נוזלים: <b>${volKgStr}</b> / ${capKg} מ"ל/ק"ג (${pctStr})`;
+      setPill(chkVolPill, 'pill-ok', `מתאים (${pctStr})`);
     }
   } else {
     chkVolTxt.textContent = `נוזלים: ${volKgStr} מ"ל/ק"ג`;
@@ -533,15 +588,10 @@ function calc(){
   const eTarget = +eGoal.value ? (eMode.value==='kg' ? (+eGoal.value)*wVal : +eGoal.value) : 0;
   if(eTarget > 0){
     hasGoals = true;
-    const diff = totKcal - eTarget;
-    if(diff < -eTarget*0.05){
-      issues++;
-      chkKcalTxt.innerHTML = `אנרגיה: <b>${Math.round(totKcal)}</b> / ${Math.round(eTarget)} קק"ל (חסר ${Math.round(-diff)})`;
-      setPill(chkKcalPill, 'pill-warn', 'חסר');
-    } else {
-      chkKcalTxt.innerHTML = `אנרגיה: <b>${Math.round(totKcal)}</b> / ${Math.round(eTarget)} קק"ל`;
-      setPill(chkKcalPill, 'pill-ok', 'מתאים');
-    }
+    const res = evalTarget(Math.round(totKcal), Math.round(eTarget), 'קק"ל', 'אנרגיה');
+    if(res.status !== 'ok') issues++;
+    chkKcalTxt.innerHTML = res.txt;
+    setPill(chkKcalPill, res.pillCls, res.pillTxt);
   } else {
     chkKcalTxt.textContent = `אנרגיה: ${Math.round(totKcal)} קק"ל`;
     setPill(chkKcalPill, 'pill-mut', 'ללא יעד');
@@ -550,15 +600,10 @@ function calc(){
   const pTarget = +pGoal.value ? (pMode.value==='kg' ? (+pGoal.value)*wVal : +pGoal.value) : 0;
   if(pTarget > 0){
     hasGoals = true;
-    const diff = totPro - pTarget;
-    if(diff < -pTarget*0.05){
-      issues++;
-      chkProTxt.innerHTML = `חלבון: <b>${totPro.toFixed(1)}</b> / ${pTarget.toFixed(1)} ג' (חסר ${(-diff).toFixed(1)})`;
-      setPill(chkProPill, 'pill-warn', 'חסר');
-    } else {
-      chkProTxt.innerHTML = `חלבון: <b>${totPro.toFixed(1)}</b> / ${pTarget.toFixed(1)} ג'`;
-      setPill(chkProPill, 'pill-ok', 'מתאים');
-    }
+    const res = evalTarget(+totPro.toFixed(1), +pTarget.toFixed(1), 'ג\'', 'חלבון');
+    if(res.status !== 'ok') issues++;
+    chkProTxt.innerHTML = res.txt;
+    setPill(chkProPill, res.pillCls, res.pillTxt);
   } else {
     chkProTxt.textContent = `חלבון: ${totPro.toFixed(1)} ג'`;
     setPill(chkProPill, 'pill-mut', 'ללא יעד');
@@ -573,6 +618,47 @@ function calc(){
   } else {
     fitBadge.textContent = 'דורש התאמה';
     fitBadge.className = 'bad';
+  }
+
+  const activePool = vBagVal + (sideFat ? vFatVal : 0);
+  if(capVol > 0 && totVol > capVol){
+    const excess = totVol - capVol;
+    if(activePool <= 0){
+      tpnRecMain.innerHTML = `<span class="bad">חריגה של ${Math.round(excess)} מ"ל — אין TPN פעיל להורדה.</span>`;
+      tpnRecSub.textContent = 'יש לצמצם אנטרלי או דריפים.';
+    } else {
+      const cutActual = Math.min(activePool, excess);
+      const cutPct = (cutActual / activePool) * 100;
+      const bagShare = vBagVal / activePool;
+      const fatShare = sideFat ? (vFatVal / activePool) : 0;
+      const cutBag = cutActual * bagShare;
+      const cutFat = cutActual * fatShare;
+      const newBag = Math.max(0, vBagVal - cutBag);
+      const newFat = Math.max(0, vFatVal - cutFat);
+
+      const tpnKcalPerMl = tpnVol > 0 ? tpnKcal / tpnVol : 0;
+      const tpnProPerMl = tpnVol > 0 ? tpnPro / tpnVol : 0;
+      const lostKcal = (cutBag + cutFat) * tpnKcalPerMl;
+      const lostPro = (cutBag + cutFat) * tpnProPerMl;
+
+      let msg = `להוריד <b>${Math.round(cutActual)} מ"ל</b> (${cutPct.toFixed(0)}%) ב-TPN כדי לחזור לתקרת ${capKg} מ"ל/ק"ג:`;
+      msg += `<br>• שקית TPN: לרדת ב-<b>${cutBag.toFixed(0)} מ"ל</b> → חדש: <b>${newBag.toFixed(0)} מ"ל</b> (<b>${(newBag/h).toFixed(2)} מ"ל/ש'</b>)`;
+      if(sideFat && vFatVal > 0){
+        msg += `<br>• שומן מהצד: לרדת ב-<b>${cutFat.toFixed(1)} מ"ל</b> → חדש: <b>${newFat.toFixed(1)} מ"ל</b> (<b>${(newFat/h).toFixed(2)} מ"ל/ש'</b>)`;
+      }
+      tpnRecMain.innerHTML = msg;
+      const afterKcal = totKcal - lostKcal;
+      const afterPro = totPro - lostPro;
+      tpnRecSub.innerHTML = `אחרי ההורדה: <b>${Math.round(afterKcal)} קק"ל</b> (${wVal>0?fmtKg(afterKcal,wVal,0)+'/ק"ג, ':''}הפחתה ${Math.round(lostKcal)}) | <b>${afterPro.toFixed(1)} ג' חלבון</b> (${wVal>0?fmtKg(afterPro,wVal,1)+'/ק"ג, ':''}הפחתה ${lostPro.toFixed(1)}).`
+        + (excess > activePool ? ` <span class="warn">עדיין נותרת חריגה של ${Math.round(excess-activePool)} מ"ל.</span>` : '');
+    }
+  } else if(capVol > 0 && activePool > 0){
+    const room = capVol - totVol;
+    tpnRecMain.innerHTML = `<span class="ok">אין חריגת נוזלים</span> — ניתן לשמור על ה-TPN הנוכחי (<b>${(vBagVal/h).toFixed(2)} מ"ל/ש'</b>) או להוריד בהדרגה ככל שהאנטרלי עולה.`;
+    tpnRecSub.textContent = `מרווח נוזלים פנוי עד התקרה: ${Math.round(room)} מ"ל (${(room/wVal).toFixed(1)} מ"ל/ק"ג).`;
+  } else {
+    tpnRecMain.textContent = 'הזן משקל ותקרת נוזלים (או TPN פעיל) לקבלת המלצה מדויקת להורדה.';
+    tpnRecSub.textContent = '';
   }
 }
 </script>
